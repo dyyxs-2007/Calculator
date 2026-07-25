@@ -84,7 +84,6 @@ typedef enum : NSUInteger {
         self.mode = NumberInput;
         return [self appendStrings];
     } else if (self.mode == RightInput) {
-        [self.token addObject:self.currentNumber];
         self.currentNumber = [NSMutableString string];
         [self.token addObject:@"×"];
         [self.currentNumber appendString:input];

@@ -14,6 +14,7 @@
 }
 
 - (double)meddleToBehind:(NSArray *)input {
+    NSLog(@"%@", input);
     NSMutableArray *output = [NSMutableArray array];
     NSMutableArray *stack = [NSMutableArray array];
     
