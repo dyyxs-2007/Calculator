@@ -24,6 +24,9 @@
     [self setupBar];
     [self setupData];
     [self setupCollectionView];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.01 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self.rootView configWithAnswer:[self.engine input:@"AC"]];
+    });
 }
 
 - (void)setupBar {
@@ -59,6 +62,8 @@
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
     NSString *text = self.btnText[indexPath.item];
     [self.rootView configWithAnswer:[self.engine input:text]];
+    BtnCollectionViewCell *cell = [collectionView cellForItemAtIndexPath:indexPath];
+    [cell tapped];
 }
 
 - (void)tappedList {

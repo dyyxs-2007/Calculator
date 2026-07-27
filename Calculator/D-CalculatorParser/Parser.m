@@ -10,11 +10,39 @@
 @implementation Parser
 
 - (NSString *)outPutWithInput:(NSArray *)outPut {
-    return [NSString stringWithFormat:@"%g", [self meddleToBehind:outPut]];
+    double result = [self meddleToBehind:[self formateNegative:outPut]];
+    NSLog(@"%lf", result);
+    if (result == 0) {
+        return @"0";
+    }
+    if (result == INFINITY || result == -INFINITY) {
+        return @"未定义";
+    }
+    if ([@"nan" isEqualToString:[NSString stringWithFormat:@"%g", result]]) {
+        return @"错误";
+    }
+    return [NSString stringWithFormat:@"%g", result];
+}
+
+- (NSArray *)formateNegative:(NSArray *)input {
+    NSMutableArray *token = [input mutableCopy];
+    for (int i = 0; i < token.count; i++) {
+        NSString *str = token[i];
+        if (i == 0) {
+            if ([str isEqualToString:@"-"]) {
+                token[i] = @"_";
+            }
+            continue;
+        }
+        NSString *prev = token[i - 1];
+        if ([str isEqualToString:@"-"] && ( [prev isEqualToString:@"+"] || [prev isEqualToString:@"-"] || [prev isEqualToString:@"×"] || [prev isEqualToString:@"÷"] || [prev isEqualToString:@"("])) {
+            token[i] = @"_";
+        }
+    }
+    return token;
 }
 
 - (double)meddleToBehind:(NSArray *)input {
-    NSLog(@"%@", input);
     NSMutableArray *output = [NSMutableArray array];
     NSMutableArray *stack = [NSMutableArray array];
     
@@ -72,7 +100,7 @@
 
 
 - (BOOL)isNumber:(NSString *)str {
-    if ([str isEqualToString:@"+"] || [str isEqualToString:@"-"] || [str isEqualToString:@"×"] || [str isEqualToString:@"÷"] || [str isEqualToString:@"("] || [str isEqualToString:@")"]) {
+    if ([str isEqualToString:@"+"] || [str isEqualToString:@"-"] || [str isEqualToString:@"×"] || [str isEqualToString:@"÷"] || [str isEqualToString:@"("] || [str isEqualToString:@")"] || [str isEqualToString:@"_"]) {
         return NO;
     }
     return YES;
@@ -84,6 +112,9 @@
     }
     if ([operator isEqualToString:@"×"] || [operator isEqualToString:@"÷"]) {
         return 2;
+    }
+    if ([operator isEqualToString:@"_"]) {
+        return 3;
     }
     return 0;
 }
@@ -105,8 +136,12 @@
             result = [stack.lastObject doubleValue] - result;
         } else if ([str isEqualToString:@"×"]) {
             result *= [stack.lastObject doubleValue];
-        } else {
+        } else if ([str isEqualToString:@"÷"]) {
             result = [stack.lastObject doubleValue] / result;
+        } else {
+            result = -1 * result;
+            [stack addObject:@(result)];
+            continue;
         }
         [stack removeLastObject];
         [stack addObject:@(result)];

@@ -15,7 +15,8 @@ typedef enum : NSUInteger {
     LeftInput,
     RightInput,
     ACInput,
-    NegativeInput
+    NegativeInput,
+    nilInput
 } CalculatorMode;
 
 @interface CalculatorEngine ()
@@ -73,6 +74,13 @@ typedef enum : NSUInteger {
     if ([self isDelete:input]) {
         return [self inputDelete];
     }
+    if ([input isEqualToString:@"inf"]) {
+        self.mode = LeftInput;
+        self.currentNumber = [NSMutableString string];
+        self.canPoint = YES;
+        self.leftCount = 0;
+        return @"inf";
+    }
     return @"0";
 }
 
@@ -109,9 +117,14 @@ typedef enum : NSUInteger {
             self.currentNumber = [NSMutableString string];
             [self.token addObject:input];
             return [self appendStrings];
-        } else if (self.mode == ACInput || self.mode == LeftInput) {
+        } else if (self.mode == LeftInput) {
             self.currentNumber = [NSMutableString string];
             [self.currentNumber appendString:input];
+            self.mode = NegativeInput;
+            return [self appendStrings];
+        } else if (self.mode == ACInput) {
+            self.currentNumber = [NSMutableString string];
+            [self.token addObject:input];
             self.mode = NegativeInput;
             return [self appendStrings];
         } else {
@@ -133,13 +146,26 @@ typedef enum : NSUInteger {
             [self.token addObject:input];
             self.mode = OperatorInput;
             return [self appendStrings];
+        } else if (self.mode == ACInput) {
+            [self.token addObject:self.currentNumber];
+            self.currentNumber = [NSMutableString string];
+            [self.token addObject:input];
+            self.mode = OperatorInput;
+            return [self appendStrings];
+        } else if (self.mode == OperatorInput) {
+            [self.token removeLastObject];
+            [self.token addObject:input];
+            return [self appendStrings];
         }
         return [self appendStrings];
     }
 }
 
 - (NSString *)inputEqual {
-    if (self.mode == NumberInput || self.mode == RightInput) {
+    if (self.mode == NumberInput || self.mode == RightInput || self.mode == PointInput) {
+        if (self.mode == PointInput) {
+            [self.currentNumber deleteCharactersInRange:NSMakeRange(self.currentNumber.length - 1, 1)];
+        }
         self.canPoint = NO;
         if (self.currentNumber.length > 0) {
             [self.token addObject:self.currentNumber];
@@ -153,9 +179,16 @@ typedef enum : NSUInteger {
         if (self.upLoad) {
             self.upLoad([self appendStrings]);
         }
-        [self.currentNumber appendString:[self.parser outPutWithInput:self.token]];
+        NSString *result = [self.parser outPutWithInput:self.token];
+        
         [self.token removeAllObjects];
-        return [self appendStrings];
+        [self.currentNumber appendString:result];
+        NSString *ret = [self appendStrings];
+        if ([result isEqualToString:@"未定义"] || [result isEqualToString:@"错误"] || [result isEqualToString:@"0"]) {
+            self.currentNumber = [NSMutableString string];
+            [self.currentNumber appendString:@"0"];
+        }
+        return ret;
     }
     return [self appendStrings];
 }
@@ -181,10 +214,17 @@ typedef enum : NSUInteger {
 }
 
 - (NSString *)inputLeft:(NSString *)input {
-    if (self.mode == PointInput || self.mode == NegativeInput) {
+    if (self.mode == PointInput) {
         return [self appendStrings];
     }
     self.leftCount++;
+    if (self.mode == NegativeInput) {
+        [self.token addObject:self.currentNumber];
+        self.currentNumber = [NSMutableString string];
+        [self.token addObject:input];
+        self.mode = LeftInput;
+        return [self appendStrings];
+    }
     if (self.mode == EqualInput || self.mode == NumberInput || self.mode == RightInput) {
         self.canPoint = YES;
         if (self.currentNumber.length > 0) {
@@ -240,7 +280,7 @@ typedef enum : NSUInteger {
         if ([self isPoint:[self.currentNumber substringWithRange:NSMakeRange(index, 1)]]) {
             isPoint = YES;
         }
-        [self.currentNumber deleteCharactersInRange:NSMakeRange(index, 1)];
+        [self.currentNumber deleteCharactersInRange:NSMakeRange(index, 1)];//
         if (isPoint) {
             self.canPoint = YES;
             self.mode = NumberInput;
@@ -297,7 +337,7 @@ typedef enum : NSUInteger {
             self.mode = RightInput;
         } else {
             self.mode = NumberInput;
-            self.currentNumber = self.token.lastObject;
+            self.currentNumber = [self.token.lastObject mutableCopy];
             [self.token removeLastObject];
         }
         return [self appendStrings];
@@ -362,6 +402,12 @@ typedef enum : NSUInteger {
 }
 
 - (NSString *)appendStrings {
+    for (NSInteger i = 0; i < self.token.count; i++) {
+        NSMutableString *str = self.token[i];
+        if ([self isNumber:str]) {
+            self.token[i] = [NSString stringWithFormat:@"%g", [str doubleValue]];
+        }
+    }
     NSMutableString *str = [NSMutableString string];
     for (NSString *nums in self.token) {
         [str appendString:nums];
